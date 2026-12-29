@@ -1,6 +1,6 @@
-# Binaires compilés
-wa-viewonce
-wa-viewonce-*
+# Binaires compilés à la racine
+/wa-viewonce
+/wa-viewonce-*
 dist/
 
 # Données locales et sessions privées

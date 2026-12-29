@@ -1,0 +1,9 @@
+#!/bin/sh
+# Hook systemd-sleep (/usr/lib/systemd/system-sleep/wa-viewonce-resume) :
+# Envoie SIGUSR1 à wa-viewonce au réveil de veille pour forcer une reconnexion en 2 s.
+case "$1" in
+	post)
+		pkill -USR1 -x wa-viewonce 2>/dev/null || true
+		;;
+esac
+exit 0

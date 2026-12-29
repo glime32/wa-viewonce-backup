@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Assistant d'association WhatsApp Multi-Appareil (profil compagnon Android).
+# Usage :
+#   wa-viewonce-link                     (QR code dans le terminal)
+#   wa-viewonce-link --code 33612345678  (code à 8 caractères, sans caméra)
+#   wa-viewonce-link --reset             (réassocier en remplaçant la session existante)
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/wa-viewonce"
+BIN="${WA_VIEWONCE_BIN:-$HOME/.local/bin/wa-viewonce}"
+RESET=0
+PHONE=""
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--reset) RESET=1; shift ;;
+		--code)
+			PHONE="${2:-}"
+			if [ -z "$PHONE" ]; then
+				read -r -p "Numéro WhatsApp au format international sans + (ex: 33612345678) : " PHONE
+			else
+				shift
+			fi
+			shift
+			;;
+		-h|--help)
+			echo "Usage : wa-viewonce-link [--reset] [--code <numero_sans_plus>]"
+			exit 0
+			;;
+		*)
+			shift
+			;;
+	esac
+done
+
+systemctl --user stop wa-viewonce.service 2>/dev/null || true
+
+if [ "$RESET" -eq 1 ] && [ -f "$STATE_DIR/session.db" ]; then
+	mkdir -p "$STATE_DIR/backup-old"
+	mv -f "$STATE_DIR"/session.db* "$STATE_DIR/backup-old/" 2>/dev/null || true
+fi
+
+while true; do
+	if [ -n "$PHONE" ]; then
+		CMD=("$BIN" --pair-phone "$PHONE")
+	else
+		CMD=("$BIN" --link)
+	fi
+
+	if "${CMD[@]}"; then
+		rm -rf "$STATE_DIR/backup-old" 2>/dev/null || true
+		systemctl --user daemon-reload 2>/dev/null || true
+		systemctl --user enable --now wa-viewonce.service
+		sleep 2
+		echo ""
+		echo "OK ! Appareil associé et service wa-viewonce.service ACTIF."
+		systemctl --user status wa-viewonce.service --no-pager | grep -E "Active:|Memory:" || true
+		exit 0
+	fi
+
+	echo ""
+	echo "Délai expiré ou échec : WhatsApp n'est pas encore associé."
+	read -r -p "Appuie sur Entrée pour réessayer (ou Ctrl+C pour annuler)..." _
+	rm -f "$STATE_DIR"/session.db*
+done

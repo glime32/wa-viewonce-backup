@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Notification bureau intelligente pour Fedora (GNOME / KDE Plasma / Wayland).
+# Coupe automatiquement le popup visible pendant un partage d'écran (PipeWire ScreenCast)
+# ou en mode Ne pas déranger.
+set -uo pipefail
+
+TITLE="${1:-Vue unique sauvegardée}"
+BODY="${2:-}"
+
+is_screen_sharing_or_dnd() {
+	# 1) Détection partage d'écran universelle Wayland/Fedora via PipeWire (pw-dump)
+	if command -v pw-dump >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+		if pw-dump 2>/dev/null | python3 -c '
+import sys, json
+try:
+    objs = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+for o in objs:
+    if o.get("type") != "PipeWire:Interface:Node":
+        continue
+    info = o.get("info") or {}
+    props = info.get("props") or {}
+    state = (info.get("state") or "").lower()
+    mc = (props.get("media.class") or "").lower()
+    nm = (props.get("node.name") or "").lower()
+    app = (props.get("application.name") or "").lower()
+    if state == "running" and ("video/source" in mc or "screencast" in nm or "xdpw" in nm or "xdg-desktop-portal" in app):
+        sys.exit(0)
+sys.exit(1)
+'; then
+			return 0
+		fi
+	fi
+
+	# 2) Mode Ne pas déranger GNOME (Fedora Workstation)
+	if command -v gsettings >/dev/null 2>&1; then
+		if [ "$(gsettings get org.gnome.desktop.notifications show-banners 2>/dev/null || echo true)" = "false" ]; then
+			return 0
+		fi
+	fi
+
+	# 3) Mode Ne pas déranger KDE Plasma (Fedora KDE Spin)
+	if command -v qdbus6 >/dev/null 2>&1; then
+		if [ "$(qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications.Inhibited 2>/dev/null || echo false)" = "true" ]; then
+			return 0
+		fi
+	fi
+
+	return 1
+}
+
+if is_screen_sharing_or_dnd; then
+	exit 0
+fi
+
+if command -v notify-send >/dev/null 2>&1; then
+	notify-send -a "WhatsApp ViewOnce" -i "image-x-generic" "$TITLE" "$BODY" >/dev/null 2>&1 || true
+fi

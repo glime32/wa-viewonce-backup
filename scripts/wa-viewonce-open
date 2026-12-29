@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Ouvre le dossier des vues uniques sauvegardées dans le gestionnaire de fichiers (Nautilus / Dolphin).
+set -euo pipefail
+DIR="${WA_VIEWONCE_DIR:-$HOME/Pictures/WhatsApp-ViewOnce}"
+mkdir -p "$DIR/tout"
+exec xdg-open "$DIR" >/dev/null 2>&1 &
