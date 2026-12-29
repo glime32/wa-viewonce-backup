@@ -1,0 +1,11 @@
+# Binaires compilés
+wa-viewonce
+wa-viewonce-*
+dist/
+
+# Données locales et sessions privées
+session.db*
+dns-cache.json
+*.log
+*.tmp
+.wa_seen.idx
